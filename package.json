@@ -1,0 +1,37 @@
+import { createClient } from '../../../lib/supabase/server'
+import { NextResponse } from 'next/server'
+
+const DEFAULT_SERVICES = [
+  { label: 'Oil Change',       icon: '🛢️', is_discount: false },
+  { label: 'Tire Rotation',    icon: '🔄', is_discount: false },
+  { label: 'Engine Diagnosis', icon: '🔍', is_discount: false },
+  { label: 'Car Wash',         icon: '🚿', is_discount: false },
+  { label: 'Brake Check',      icon: '🛑', is_discount: false },
+  { label: 'Discount %',       icon: '🏷️', is_discount: true  },
+]
+
+export async function POST(request) {
+  const supabase = createClient()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { shopName, phone, email } = await request.json()
+
+  // Check if shop already exists
+  const { data: existing } = await supabase.from('shops').select('id').eq('user_id', user.id).single()
+  if (existing) return NextResponse.json({ shopId: existing.id })
+
+  // Create shop
+  const { data: shop, error: shopError } = await supabase
+    .from('shops')
+    .insert({ user_id: user.id, name: shopName || 'My Auto Shop', phone, email })
+    .select()
+    .single()
+  if (shopError) return NextResponse.json({ error: shopError.message }, { status: 500 })
+
+  // Seed default service types
+  const services = DEFAULT_SERVICES.map(s => ({ ...s, shop_id: shop.id }))
+  await supabase.from('services').insert(services)
+
+  return NextResponse.json({ shopId: shop.id })
+}

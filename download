@@ -1,0 +1,24 @@
+import { createClient } from '../../../../../lib/supabase/server'
+import { NextResponse } from 'next/server'
+
+// POST /api/payments/[id]/refund
+export async function POST(request, { params }) {
+  const supabase = createClient()
+  const { reason } = await request.json()
+
+  const { error } = await supabase
+    .from('payments')
+    .update({
+      status: 'refunded',
+      refund_reason: reason,
+      refund_date: new Date().toISOString(),
+    })
+    .eq('id', params.id)
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  // NOTE: In production, call Stripe here:
+  // await stripe.refunds.create({ payment_intent: payment.stripe_payment_intent_id })
+
+  return NextResponse.json({ success: true })
+}
